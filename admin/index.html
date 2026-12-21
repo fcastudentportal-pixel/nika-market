@@ -1,0 +1,251 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Admin Dashboard | NIKA Market</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: #f4f5ef;
+            color: #183b2b;
+        }
+
+        .topbar {
+            background: #10291e;
+            color: white;
+            padding: 18px 22px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+        }
+
+        .topbar h2 {
+            margin: 0;
+            font-size: 19px;
+            letter-spacing: 1px;
+        }
+
+        .logout {
+            border: 0;
+            padding: 10px 16px;
+            border-radius: 7px;
+            background: #d8e8c9;
+            color: #183b2b;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+            padding: 25px 18px;
+        }
+
+        .welcome {
+            margin-bottom: 25px;
+        }
+
+        .welcome h1 {
+            margin-bottom: 8px;
+            font-size: 25px;
+        }
+
+        .welcome p {
+            color: #718074;
+            font-size: 14px;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(
+                auto-fit,
+                minmax(210px, 1fr)
+            );
+            gap: 17px;
+        }
+
+        .card {
+            background: white;
+            padding: 22px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px #00000008;
+        }
+
+        .card h3 {
+            margin: 0 0 12px;
+            font-size: 15px;
+        }
+
+        .card p {
+            margin: 0;
+            color: #718074;
+            font-size: 13px;
+        }
+
+        .status {
+            margin-top: 25px;
+            padding: 18px;
+            background: #e6eddf;
+            border-radius: 10px;
+            font-size: 13px;
+        }
+
+        #loading {
+            text-align: center;
+            padding: 60px 15px;
+        }
+
+        #dashboard {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+
+<div id="loading">
+    Verifying administrator access...
+</div>
+
+<div id="dashboard">
+
+    <header class="topbar">
+        <h2>NIKA MARKET</h2>
+        <button class="logout" id="logoutBtn">
+            Logout
+        </button>
+    </header>
+
+    <main class="container">
+
+        <section class="welcome">
+            <h1>Administrator Dashboard</h1>
+            <p id="adminName">Welcome, Administrator.</p>
+        </section>
+
+        <section class="cards">
+
+            <div class="card">
+                <h3>Products</h3>
+                <p>Manage your store products.</p>
+            </div>
+
+            <div class="card">
+                <h3>Categories</h3>
+                <p>Manage product categories.</p>
+            </div>
+
+            <div class="card">
+                <h3>Orders</h3>
+                <p>View and manage customer orders.</p>
+            </div>
+
+            <div class="card">
+                <h3>Inventory</h3>
+                <p>Monitor available stock.</p>
+            </div>
+
+        </section>
+
+        <div class="status">
+            <strong>Security status:</strong>
+            Administrator access verified.
+        </div>
+
+    </main>
+
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../js/supabase.js"></script>
+
+<script>
+"use strict";
+
+const ADMIN_EMAIL = "mejaalex33@gmail.com";
+
+async function protectDashboard() {
+
+    const loading = document.getElementById("loading");
+
+    try {
+
+        const { data, error } =
+            await supabaseClient.auth.getUser();
+
+        if (error || !data.user) {
+            window.location.replace("../account.html");
+            return;
+        }
+
+        if (
+            data.user.email.toLowerCase() !==
+            ADMIN_EMAIL.toLowerCase()
+        ) {
+            await supabaseClient.auth.signOut();
+            window.location.replace("../account.html");
+            return;
+        }
+
+        const { data: profile, error: profileError } =
+            await supabaseClient
+                .from("profiles")
+                .select("full_name, role")
+                .eq("id", data.user.id)
+                .single();
+
+        if (
+            profileError ||
+            !profile ||
+            profile.role !== "admin"
+        ) {
+            await supabaseClient.auth.signOut();
+            window.location.replace("../account.html");
+            return;
+        }
+
+        document.getElementById("adminName").textContent =
+            "Welcome, " +
+            (profile.full_name || "Administrator") +
+            " (" + data.user.email + ")";
+
+        loading.style.display = "none";
+        document.getElementById("dashboard").style.display = "block";
+
+    } catch (error) {
+
+        console.error("Dashboard security:", error);
+
+        loading.textContent =
+            "Unable to verify access. Please try again.";
+    }
+}
+
+document.getElementById("logoutBtn")
+    .addEventListener("click", async function() {
+
+        const { error } = await supabaseClient.auth.signOut();
+
+        if (error) {
+            alert("Logout failed. Please try again.");
+            return;
+        }
+
+        window.location.replace("../account.html");
+    });
+
+protectDashboard();
+</script>
+
+</body>
+</html>
