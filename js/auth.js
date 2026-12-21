@@ -66,7 +66,7 @@ authForm.addEventListener("submit", async (event) => {
                     data: {
                         full_name: fullName
                     },
-                    emailRedirectTo: window.location.origin + "/account.html"
+                    emailRedirectTo: new URL("account.html", window.location.href).href
                 }
             });
 
