@@ -1,176 +1,502 @@
 "use strict";
 
-/*
-  NIKA MARKET — FRONTEND STARTER
-  Product data is sample data for the first development stage.
-  Prices are stored in MWK. Live multi-currency conversion will be
-  connected to a trusted exchange-rate source in a later stage.
-*/
+document.addEventListener("DOMContentLoaded", () => {
+  /* FCA STUDENT RESULTS PORTAL
+     Supabase remains the source of truth.
+     This file only displays values returned by the official RPC.
+     It does not calculate marks, grades, classifications or positions.
+  */
 
-const products = [
-  { id: 1, name: "Wireless Headphones", category: "Electronics", price: 48500, tag: "POPULAR", symbol: "♫", color: "#e5e9e1" },
-  { id: 2, name: "Everyday Backpack", category: "Fashion", price: 32000, tag: "NEW FIND", symbol: "▱", color: "#eee4d9" },
-  { id: 3, name: "Ceramic Table Set", category: "Home", price: 27500, tag: "HOME PICK", symbol: "◉", color: "#e8e5dc" },
-  { id: 4, name: "Classic Wristwatch", category: "Fashion", price: 56000, tag: "POPULAR", symbol: "◷", color: "#e4e9e5" },
-  { id: 5, name: "Desk Lamp", category: "Home", price: 19500, tag: "GOOD FIND", symbol: "◐", color: "#eee9dc" },
-  { id: 6, name: "Smart Speaker", category: "Electronics", price: 68000, tag: "FEATURED", symbol: "◖", color: "#e2e8e8" },
-  { id: 7, name: "Daily Care Set", category: "Beauty", price: 24000, tag: "NEW FIND", symbol: "✿", color: "#f0e5e5" },
-  { id: 8, name: "Travel Bottle", category: "Home", price: 12500, tag: "ESSENTIAL", symbol: "♧", color: "#e4ebe5" }
-];
+  const db = window.fcaSupabase;
+  const $ = id => document.getElementById(id);
 
-let cart = [];
-let activeCategory = "All";
-let searchTerm = "";
+  const loginView = $("loginView");
+  const form = $("studentLoginForm");
+  const idInput = $("studentId");
+  const passInput = $("studentPassword");
+  const submit = form?.querySelector('button[type="submit"]');
+  const togglePassword = $("togglePassword");
+  const portalView = $("portalView");
 
-const productGrid = document.getElementById("productGrid");
-const cartCount = document.getElementById("cartCount");
-const cartPanel = document.getElementById("cartPanel");
-const cartItems = document.getElementById("cartItems");
-const cartTotal = document.getElementById("cartTotal");
-const scrim = document.getElementById("scrim");
-const toast = document.getElementById("toast");
+  const FIRST_YEAR = 2026;
+  const currentYear = Math.max(FIRST_YEAR, new Date().getFullYear());
+  const TERMS = ["Term 1", "Term 2", "Term 3"];
+  const ASSESSMENT_TYPES = ["End-of-Term", "Mid-Term", "Continuous Assessment"];
 
-function money(amount) {
-  // Until live exchange rates are connected, show the actual base currency only.
-  return new Intl.NumberFormat("en-MW", {
-    style: "currency",
-    currency: "MWK",
-    maximumFractionDigits: 0
-  }).format(amount);
-}
+  function message(text, type = "error") {
+    let box = $("fcaMessage");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "fcaMessage";
+      box.setAttribute("role", "status");
+      box.setAttribute("aria-live", "polite");
+      (form || loginView || document.body).appendChild(box);
+    }
+    box.className = type;
+    box.textContent = text;
+  }
 
-function renderProducts() {
-  const filtered = products.filter(product => {
-    const categoryMatch = activeCategory === "All" || product.category === activeCategory;
-    const textMatch = `${product.name} ${product.category}`.toLowerCase().includes(searchTerm);
-    return categoryMatch && textMatch;
+  function clearMessage() {
+    $("fcaMessage")?.remove();
+  }
+
+  function showPortal(show) {
+    loginView?.classList.toggle("hidden", show);
+    portalView?.classList.toggle("hidden", !show);
+  }
+
+  if (togglePassword && passInput) {
+    togglePassword.addEventListener("click", () => {
+      const visible = passInput.type === "password";
+      passInput.type = visible ? "text" : "password";
+      togglePassword.classList.toggle("is-visible", visible);
+      togglePassword.setAttribute("aria-label", visible ? "Hide password" : "Show password");
+      togglePassword.setAttribute("aria-pressed", String(visible));
+    });
+  }
+
+  function populateSelect(id, values, defaultValue) {
+    const select = $(id);
+    if (!select) throw new Error(`The ${id} dropdown is missing from index.html.`);
+    const previousValue = select.value;
+    select.replaceChildren();
+    values.forEach(value => {
+      const option = document.createElement("option");
+      option.value = String(value);
+      option.textContent = String(value);
+      select.appendChild(option);
+    });
+    select.value = values.includes(previousValue) ? previousValue : String(defaultValue);
+    select.required = true;
+  }
+
+  function setupAssessmentControls() {
+    const years = [];
+    for (let year = FIRST_YEAR; year <= currentYear; year++) years.push(String(year));
+    populateSelect("academicYear", years, String(currentYear));
+    populateSelect("assessmentTerm", TERMS, "Term 1");
+    populateSelect("assessmentType", ASSESSMENT_TYPES, "End-of-Term");
+  }
+
+  function getSelection() {
+    const year = Number($("academicYear")?.value);
+    const term = $("assessmentTerm")?.value;
+    const assessmentType = $("assessmentType")?.value;
+
+    if (!Number.isInteger(year) || year < FIRST_YEAR || year > currentYear) {
+      throw new Error("Please select a valid academic year.");
+    }
+    if (!TERMS.includes(term)) throw new Error("Please select a valid term.");
+    if (!ASSESSMENT_TYPES.includes(assessmentType)) throw new Error("Please select a valid assessment.");
+    return { year, term, assessmentType };
+  }
+
+  function normalisePayload(data) {
+    let payload = data;
+    if (Array.isArray(payload) && payload.length === 1) payload = payload[0];
+    if (typeof payload === "string") {
+      try { payload = JSON.parse(payload); }
+      catch { throw new Error("The results service returned invalid data."); }
+    }
+    if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+      throw new Error("No valid results response was received.");
+    }
+    return payload;
+  }
+
+  function getResults(payload) {
+    if (Array.isArray(payload.results)) return payload.results;
+    if (Array.isArray(payload.student_results)) return payload.student_results;
+    if (Array.isArray(payload.data)) return payload.data;
+    return [];
+  }
+
+  function getStudent(payload) {
+    return payload.student || payload.student_data || payload.profile || null;
+  }
+
+  function getOverall(payload) {
+    return payload.overall || {};
+  }
+
+  function getClassPosition(payload) {
+    return payload.class_position || {};
+  }
+
+  function friendlyError(serverMessage) {
+    const text = String(serverMessage || "");
+    if (/fee|payment|paid|balance/i.test(text)) {
+      return "Your fee payment does not meet the requirements for this assessment. Please contact the school office.";
+    }
+    if (/release|published|not available/i.test(text)) {
+      return "These results have not been released by the school yet.";
+    }
+    if (/invalid.*password|incorrect.*password|student.*not found/i.test(text)) {
+      return "Student ID or Access Password is incorrect.";
+    }
+    return "Unable to retrieve results. Please try again.";
+  }
+
+  async function fetchResults(studentId, password, selection) {
+    if (!db || typeof db.rpc !== "function") {
+      throw new Error("Database connection is unavailable. Please check config.js and your internet connection.");
+    }
+
+    const { data, error } = await db.rpc("fca_student_get_assessment_results", {
+      p_student_id: studentId,
+      p_access_password: password,
+      p_academic_year: selection.year,
+      p_term: selection.term,
+      p_assessment_type: selection.assessmentType
+    });
+
+    if (error) {
+      console.error("FCA Supabase RPC error:", error);
+      throw new Error(friendlyError(error.message));
+    }
+
+    const payload = normalisePayload(data);
+    if (payload.success === false || payload.error) {
+      throw new Error(friendlyError(payload.message || payload.error));
+    }
+
+    const student = getStudent(payload);
+    if (!student) throw new Error("The server did not return a verified student profile.");
+
+    return {
+      student,
+      results: getResults(payload),
+      overall: getOverall(payload),
+      classPosition: getClassPosition(payload)
+    };
+  }
+
+  /* Safe text helpers: values from the database are inserted as text, not HTML. */
+  function valueOrDash(value) {
+    return value === null || value === undefined || value === "" ? "—" : String(value);
+  }
+
+  function makeElement(tag, className, text) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text !== undefined) element.textContent = String(text);
+    return element;
+  }
+
+  function addSummaryCell(grid, label, value) {
+    const cell = makeElement("div", "summary-cell");
+    cell.append(
+      makeElement("span", "summary-label", label),
+      makeElement("strong", "summary-value", valueOrDash(value))
+    );
+    grid.appendChild(cell);
+  }
+
+  function getPositionText(positionObject) {
+    if (!positionObject || typeof positionObject !== "object") return "—";
+    const position = positionObject.position;
+    const total = positionObject.total_students;
+    if (position === null || position === undefined) return "—";
+    return total === null || total === undefined ? String(position) : `${position}/${total}`;
+  }
+
+  function getStudentClass(student) {
+    return student.class_name || student.class || (student.form_number ? `Form ${student.form_number}` : "—");
+  }
+
+  function getStudentId(student) {
+    return student.student_id || student.student_number || "—";
+  }
+
+  function formatPaperMarks(paperMarks) {
+    if (paperMarks === null || paperMarks === undefined || paperMarks === "") return "—";
+    if (Array.isArray(paperMarks)) {
+      return paperMarks.map(item => {
+        if (item && typeof item === "object") {
+          const name = item.paper_name || item.paper || item.name || "";
+          const mark = item.mark ?? item.marks ?? item.score;
+          return [name, mark].filter(v => v !== "" && v !== null && v !== undefined).join(": ");
+        }
+        return String(item);
+      }).join(" | ");
+    }
+    if (typeof paperMarks === "object") {
+      return Object.entries(paperMarks).map(([key, val]) => `${key}: ${val}`).join(" | ");
+    }
+    return String(paperMarks);
+  }
+
+  function createResultsTable(results) {
+    const wrap = makeElement("div", "results-table-wrap");
+    const table = makeElement("table", "official-results-table");
+    const thead = document.createElement("thead");
+    const headerRow = document.createElement("tr");
+    ["#", "Subject", "Mark (%)", "Position", "Grade", "Classification"]
+  .forEach(label => {
+    headerRow.appendChild(makeElement("th", "", label));
   });
 
-  productGrid.innerHTML = filtered.map(product => `
-    <article class="product-card">
-      <div class="product-visual" style="background:${product.color}">
-        <span class="product-tag">${product.tag}</span>
-        <span class="product-placeholder" aria-hidden="true">${product.symbol}</span>
-      </div>
-      <div class="product-info">
-        <span class="product-category">${product.category}</span>
-        <h3><a href="product-details.html?id=${product.id}">${product.name}</a></h3>
-        <div class="product-bottom">
-          <span class="product-price">${money(product.price)}</span>
-          <button class="add-button" type="button" data-add="${product.id}">Add to cart +</button>
-        </div>
-      </div>
-    </article>
-  `).join("");
+const tbody = document.createElement("tbody");
 
-  document.getElementById("resultCount").textContent =
-    `Showing ${filtered.length} product${filtered.length === 1 ? "" : "s"}`;
-  document.getElementById("emptyState").hidden = filtered.length !== 0;
-}
+results.forEach((result, index) => {
+  const row = document.createElement("tr");
 
-function addToCart(productId) {
-  const product = products.find(item => item.id === productId);
-  if (!product) return;
-  const existing = cart.find(item => item.id === productId);
-  if (existing) existing.quantity += 1;
-  else cart.push({ ...product, quantity: 1 });
-  renderCart();
-  showToast(`${product.name} added to your cart`);
-}
+  [
+    index + 1,
+    result.subject || "—",
+    valueOrDash(result.mark),
+    getPositionText(result.subject_position),
+    valueOrDash(result.grade),
+    valueOrDash(result.classification)
+  ].forEach(value => {
+    row.appendChild(makeElement("td", "", value));
+  });
 
-function removeFromCart(productId) {
-  cart = cart.filter(item => item.id !== productId);
-  renderCart();
-}
+  tbody.appendChild(row);
+});
 
-function renderCart() {
-  const count = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
-  cartCount.textContent = count;
-  cartTotal.textContent = money(total);
+    table.append(thead, tbody);
+    wrap.appendChild(table);
+    return wrap;
+  }
 
-  if (!cart.length) {
-    cartItems.innerHTML = '<p class="cart-empty">Your cart is empty.</p>';
+  function createOfficialDocument(data, selection) {
+    const { student, results, overall, classPosition } = data;
+    const documentCard = makeElement("article", "results-document");
+    documentCard.id = "officialResultsDocument";
+
+    const header = makeElement("div", "results-document-header");
+    const titleBlock = document.createElement("div");
+    titleBlock.append(
+      makeElement("p", "document-kicker", "FIRST CLASS ACADEMY"),
+makeElement("h2", "", "OFFICIAL STUDENT RESULTS")
+    );
+
+    const logo = document.createElement("img");
+    logo.className = "document-logo";
+    logo.src = "fca-logo.png";
+    logo.alt = "First Class Academy";
+    logo.onerror = () => { logo.style.display = "none"; };
+    header.append(titleBlock, logo);
+    documentCard.appendChild(header);
+
+    const summary = makeElement("div", "student-summary");
+    addSummaryCell(summary, "Full Name", student.full_name || student.name || student.student_name || "Student");
+    addSummaryCell(summary, "Student ID", getStudentId(student));
+    addSummaryCell(summary, "Class", getStudentClass(student));
+    addSummaryCell(summary, "Academic Year", selection.year);
+    addSummaryCell(summary, "Term", selection.term);
+    addSummaryCell(summary, "Assessment", selection.assessmentType);
+    addSummaryCell(summary, "Gender", student.gender || "—");
+    addSummaryCell(summary, "Subjects Taken", results.length);
+    addSummaryCell(summary, "Position in Class", getPositionText(classPosition));
+    documentCard.appendChild(summary);
+
+    if (results.length) {
+      documentCard.appendChild(createResultsTable(results));
+    } else {
+      documentCard.appendChild(makeElement("p", "empty-results", "No saved subject results were found for this assessment."));
+    }
+
+    const banner = makeElement("div", "overall-banner");
+
+const statusBlock = document.createElement("div");
+const rawStatus = String(overall.status || "Not Available").toUpperCase();
+
+const displayStatus = rawStatus === "PASS" ? "PASS" :
+  rawStatus === "FAIL" ? "FAIL" : rawStatus;
+
+statusBlock.append(
+  makeElement("span", "overall-caption", "OVERALL RESULT"),
+  makeElement("span", "overall-status", displayStatus)
+);
+
+const aggregate = overall.aggregate ?? overall.aggregate_points ?? overall.points;
+
+const pointsText = aggregate !== null && aggregate !== undefined
+  ? `${aggregate} POINTS`
+  : "—";
+
+banner.append(
+  statusBlock,
+  makeElement("strong", "overall-points", pointsText)
+);
+
+documentCard.appendChild(banner);
+
+    const footer = makeElement("div", "document-footer");
+    footer.append(
+      makeElement("h3", "", "OFFICIAL STUDENT RESULTS"),
+      makeElement("p", "", "This document represents the academic results recorded by First Class Academy for the assessment indicated above."),
+      makeElement("p", "document-warning", "Any alteration or unauthorised reproduction of this document is not permitted.")
+    );
+    documentCard.appendChild(footer);
+
+    return documentCard;
+  }
+
+  function downloadPdf() {
+    const target = $("officialResultsDocument");
+    if (!target) return message("The results document is not ready to download.");
+
+    if (typeof window.html2pdf !== "function") {
+      message("PDF service could not load. Please use Print Result and choose Save as PDF.", "error");
+      return;
+    }
+
+    const studentId = (target.querySelector(".student-summary .summary-cell:nth-child(2) .summary-value")?.textContent || "student")
+      .replace(/[^a-z0-9_-]/gi, "-");
+    const options = {
+      margin: [4, 5, 4, 5],
+      filename: `FCA-Results-${studentId}.pdf`,
+      image: { type: "jpeg", quality: 0.98 },
+      html2canvas: {
+  scale: 1.5,
+  useCORS: true,
+  backgroundColor: "#ffffff"
+},
+      jsPDF: { unit: "mm", format: "a4", orientation: "portrait" },
+      pagebreak: { mode: ["css", "legacy"] }
+    };
+
+    window.html2pdf().set(options).from(target).save()
+      .catch(error => {
+        console.error("FCA PDF generation error:", error);
+        message("PDF download failed. Please use Print Result and choose Save as PDF.");
+      });
+  }
+
+  async function sharePdf() {
+    const target = $("officialResultsDocument");
+    if (!target) return message("The results document is not ready to share.");
+
+    if (typeof window.html2pdf !== "function") {
+      message("PDF service could not load. Please use Download Results PDF first.", "error");
+      return;
+    }
+
+    try {
+      const studentId = (target.querySelector(".student-summary .summary-cell:nth-child(2) .summary-value")?.textContent || "student")
+        .replace(/[^a-z0-9_-]/gi, "-");
+      const blob = await window.html2pdf().set({
+        margin: [8, 8, 8, 8],
+        image: { type: "jpeg", quality: 0.98 },
+        html2canvas: { scale: 2, useCORS: true, backgroundColor: "#ffffff" },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+      }).from(target).outputPdf("blob");
+
+      const file = new File([blob], `FCA-Results-${studentId}.pdf`, { type: "application/pdf" });
+
+      if (navigator.canShare && navigator.canShare({ files: [file] }) && navigator.share) {
+        await navigator.share({ title: "FCA Student Results", text: "Official First Class Academy student results.", files: [file] });
+      } else {
+        message("File sharing is not supported by this browser. Download the PDF and share it from your device.", "error");
+      }
+    } catch (error) {
+      if (error?.name !== "AbortError") {
+        console.error("FCA share error:", error);
+        message("Unable to share the PDF. Please download it and share it from your device.");
+      }
+    }
+  }
+
+  function displayResults(data, selection) {
+    if (!portalView) throw new Error("The results display area is missing.");
+    portalView.replaceChildren();
+
+    const documentCard = createOfficialDocument(data, selection);
+    portalView.appendChild(documentCard);
+
+    const actions = makeElement("div", "results-actions");
+    const downloadButton = makeElement("button", "primary", "Download Results PDF");
+    downloadButton.type = "button";
+    downloadButton.addEventListener("click", downloadPdf);
+
+    const printButton = makeElement("button", "secondary", "Print Result");
+    printButton.type = "button";
+    printButton.addEventListener("click", () => window.print());
+
+    const shareButton = makeElement("button", "secondary", "Share Results PDF");
+    shareButton.type = "button";
+    shareButton.addEventListener("click", sharePdf);
+
+    const backButton = makeElement("button", "secondary", "Back to Students");
+    backButton.type = "button";
+    backButton.addEventListener("click", () => {
+      portalView.replaceChildren();
+      idInput.value = "";
+      passInput.value = "";
+      clearMessage();
+      showPortal(false);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    });
+
+    actions.append(downloadButton, printButton, shareButton, backButton);
+    portalView.appendChild(actions);
+  }
+
+  if (!form || !idInput || !passInput || !portalView) {
+    console.error("FCA portal: Required HTML elements are missing.");
     return;
   }
 
-  cartItems.innerHTML = cart.map(item => `
-    <div class="cart-line">
-      <div><strong>${item.name}</strong><small>${item.quantity} × ${money(item.price)}</small></div>
-      <div><strong>${money(item.price * item.quantity)}</strong><br>
-      <button type="button" data-remove="${item.id}">Remove</button></div>
-    </div>
-  `).join("");
-}
-
-function openCart() {
-  cartPanel.classList.add("open");
-  scrim.classList.add("show");
-  cartPanel.setAttribute("aria-hidden", "false");
-}
-
-function closeCart() {
-  cartPanel.classList.remove("open");
-  scrim.classList.remove("show");
-  cartPanel.setAttribute("aria-hidden", "true");
-}
-
-let toastTimer;
-function showToast(message) {
-  toast.textContent = message;
-  toast.classList.add("show");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("show"), 2200);
-}
-
-document.getElementById("categoryGrid").addEventListener("click", event => {
-  const button = event.target.closest("[data-category]");
-  if (!button) return;
-  activeCategory = button.dataset.category;
-  document.querySelectorAll(".category-card").forEach(card => {
-    card.classList.toggle("selected", card === button);
-  });
-  renderProducts();
-  document.getElementById("products").scrollIntoView({ behavior: "smooth" });
-});
-
-productGrid.addEventListener("click", event => {
-  const button = event.target.closest("[data-add]");
-  if (button) addToCart(Number(button.dataset.add));
-});
-
-cartItems.addEventListener("click", event => {
-  const button = event.target.closest("[data-remove]");
-  if (button) removeFromCart(Number(button.dataset.remove));
-});
-
-document.getElementById("searchForm").addEventListener("submit", event => {
-  event.preventDefault();
-  searchTerm = document.getElementById("searchInput").value.trim().toLowerCase();
-  renderProducts();
-  document.getElementById("products").scrollIntoView({ behavior: "smooth" });
-});
-
-document.getElementById("searchInput").addEventListener("input", event => {
-  searchTerm = event.target.value.trim().toLowerCase();
-  renderProducts();
-});
-
-document.getElementById("cartButton").addEventListener("click", openCart);
-document.getElementById("closeCart").addEventListener("click", closeCart);
-scrim.addEventListener("click", closeCart);
-document.addEventListener("keydown", event => {
-  if (event.key === "Escape") closeCart();
-});
-
-// Currency selector is shown now; real conversion is enabled after live rates are integrated.
-document.getElementById("currencySelect").addEventListener("change", event => {
-  if (event.target.value !== "MWK") {
-    showToast("Live currency conversion will be connected in the next stage.");
-    event.target.value = "MWK";
+  try {
+    setupAssessmentControls();
+  } catch (error) {
+    message(error.message);
+    console.error(error);
+    if (submit) submit.disabled = true;
+    return;
   }
-});
 
-document.getElementById("year").textContent = new Date().getFullYear();
-renderProducts();
-renderCart();
+  if (!db) {
+    message("Database connection is unavailable. Check config.js and your internet connection.");
+    if (submit) submit.disabled = true;
+    return;
+  }
+
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    clearMessage();
+
+    const studentId = idInput.value.trim();
+    const password = passInput.value;
+    if (!studentId || !password) {
+      message("Enter your Student ID and Access Password.");
+      return;
+    }
+
+    let selection;
+    try {
+      selection = getSelection();
+    } catch (error) {
+      message(error.message);
+      return;
+    }
+
+    const oldText = submit?.textContent || "View Results";
+    if (submit) {
+      submit.disabled = true;
+      submit.textContent = "Checking...";
+    }
+
+    try {
+      const data = await fetchResults(studentId, password, selection);
+      displayResults(data, selection);
+      passInput.value = "";
+      showPortal(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (error) {
+      console.error("FCA results lookup:", error);
+      showPortal(false);
+      message(error?.message || "Unable to load results. Please try again.");
+    } finally {
+      if (submit) {
+        submit.disabled = false;
+        submit.textContent = oldText;
+      }
+    }
+  });
+
+  showPortal(false);
+});
