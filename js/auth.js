@@ -1,18 +1,21 @@
 
 "use strict";
 
-// NIKA MARKET AUTHENTICATION
+/* =========================================
+   NIKA MARKET — ADMIN AUTHENTICATION
+========================================= */
 
 const authForm = document.getElementById("authForm");
-const loginTab = document.getElementById("loginTab");
-const registerTab = document.getElementById("registerTab");
-const registerFields = document.getElementById("registerFields");
 const submitBtn = document.getElementById("submitBtn");
 const messageBox = document.getElementById("message");
 const authPanel = document.getElementById("authPanel");
 const accountPanel = document.getElementById("accountPanel");
 
-let authMode = "login";
+const emailInput = document.getElementById("email");
+const passwordInput = document.getElementById("password");
+
+const ADMIN_EMAIL = "mejaalex33@gmail.com";
+const DASHBOARD_URL = "admin/index.html";
 
 function showMessage(message, type = "success") {
     messageBox.textContent = message;
@@ -24,89 +27,29 @@ function clearMessage() {
     messageBox.className = "";
 }
 
-function setMode(mode) {
-    authMode = mode;
-    clearMessage();
+/* =========================================
+   VERIFY ADMINISTRATOR
+========================================= */
 
-    const registering = mode === "register";
+async function verifyAdministrator(user) {
 
-    registerFields.style.display = registering ? "block" : "none";
-
-    loginTab.classList.toggle("active", !registering);
-    registerTab.classList.toggle("active", registering);
-
-    submitBtn.textContent = registering ? "Create Account" : "Login";
-}
-
-loginTab.addEventListener("click", () => setMode("login"));
-registerTab.addEventListener("click", () => setMode("register"));
-
-authForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-
-    const email = document.getElementById("email").value.trim();
-    const password = document.getElementById("password").value;
-    const fullName = document.getElementById("fullName").value.trim();
-
-    if (authMode === "register" && !fullName) {
-        showMessage("Please enter your full name.", "error");
-        return;
+    if (!user) {
+        return false;
     }
 
-    submitBtn.disabled = true;
-    submitBtn.textContent = "Please wait...";
+    if (
+        !user.email ||
+        user.email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()
+    ) {
+        await supabaseClient.auth.signOut();
 
-    try {
-        if (authMode === "register") {
+        showMessage(
+            "Access denied. This account is not authorised.",
+            "error"
+        );
 
-            const { data, error } = await supabaseClient.auth.signUp({
-                email,
-                password,
-                options: {
-                    data: {
-                        full_name: fullName
-                    },
-                    emailRedirectTo: new URL("account.html", window.location.href).href
-                }
-            });
-
-            if (error) throw error;
-
-            if (data.session) {
-                showMessage("Account created successfully!");
-                await displayAccount(data.user);
-            } else {
-                showMessage(
-                    "Registration received. Check your email for the confirmation link."
-                );
-            }
-
-        } else {
-
-            const { data, error } =
-                await supabaseClient.auth.signInWithPassword({
-                    email,
-                    password
-                });
-
-            if (error) throw error;
-
-            showMessage("Login successful!");
-            await displayAccount(data.user);
-        }
-
-    } catch (error) {
-        showMessage(error.message, "error");
-
-    } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent =
-            authMode === "register" ? "Create Account" : "Login";
+        return false;
     }
-});
-
-async function displayAccount(user) {
-    if (!user) return;
 
     const { data: profile, error } = await supabaseClient
         .from("profiles")
@@ -114,12 +57,30 @@ async function displayAccount(user) {
         .eq("id", user.id)
         .single();
 
-    if (error) {
+    if (error || !profile || profile.role !== "admin") {
+
+        await supabaseClient.auth.signOut();
+
         showMessage(
-            "Your account exists, but your profile could not be loaded. " +
-            error.message,
+            "Administrator verification failed. Access denied.",
             "error"
         );
+
+        return false;
+    }
+
+    return profile;
+}
+
+/* =========================================
+   DISPLAY ADMIN PANEL
+========================================= */
+
+async function displayAccount(user) {
+
+    const profile = await verifyAdministrator(user);
+
+    if (!profile) {
         return;
     }
 
@@ -127,48 +88,138 @@ async function displayAccount(user) {
     accountPanel.style.display = "block";
 
     document.getElementById("welcomeName").textContent =
-        "Welcome, " + (profile.full_name || "Customer");
+        "Welcome, " + (profile.full_name || "Administrator");
 
-    document.getElementById("accountEmail").textContent = user.email;
-
-    if (profile.role === "admin") {
-        const adminLink = document.createElement("a");
-        adminLink.href = "admin/index.html";
-        adminLink.textContent = "Open Admin Dashboard";
-        adminLink.className = "back-link";
-        accountPanel.appendChild(adminLink);
-    }
+    document.getElementById("accountEmail").textContent =
+        user.email;
 }
 
-// Password recovery
-document.getElementById("forgotPassword")
-    .addEventListener("click", async () => {
+/* =========================================
+   ADMIN LOGIN
+========================================= */
 
-        const email = document.getElementById("email").value.trim();
+authForm.addEventListener("submit", async function(event) {
+
+    event.preventDefault();
+
+    const email = emailInput.value.trim();
+    const password = passwordInput.value;
+
+    submitBtn.disabled = true;
+    submitBtn.textContent = "Verifying...";
+
+    clearMessage();
+
+    try {
+
+        if (email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+            throw new Error(
+                "Access denied. This email is not authorised."
+            );
+        }
+
+        const { data, error } =
+            await supabaseClient.auth.signInWithPassword({
+                email,
+                password
+            });
+
+        if (error) throw error;
+
+        const profile = await verifyAdministrator(data.user);
+
+        if (!profile) return;
+
+        showMessage("Administrator verified successfully.");
+
+        await displayAccount(data.user);
+
+    } catch (error) {
+
+        showMessage(error.message, "error");
+
+    } finally {
+
+        submitBtn.disabled = false;
+        submitBtn.textContent = "Secure Login";
+    }
+});
+
+/* =========================================
+   OPEN ADMIN DASHBOARD
+========================================= */
+
+document.getElementById("dashboardBtn")
+    .addEventListener("click", async function() {
+
+        const { data, error } =
+            await supabaseClient.auth.getUser();
+
+        if (error || !data.user) {
+            showMessage("Please log in again.", "error");
+            return;
+        }
+
+        const profile = await verifyAdministrator(data.user);
+
+        if (!profile) return;
+
+        window.location.href = DASHBOARD_URL;
+    });
+
+/* =========================================
+   PASSWORD RECOVERY
+========================================= */
+
+document.getElementById("forgotPassword")
+    .addEventListener("click", async function() {
+
+        const email = emailInput.value.trim();
 
         if (!email) {
-            showMessage("Enter your email address first.", "error");
+            showMessage(
+                "Enter your administrator email address first.",
+                "error"
+            );
+            return;
+        }
+
+        if (email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+            showMessage(
+                "This email is not authorised.",
+                "error"
+            );
             return;
         }
 
         try {
+
             const { error } = await supabaseClient.auth
                 .resetPasswordForEmail(email, {
-                    redirectTo: new URL("account.html", window.location.href).href
+                    redirectTo: new URL(
+                        "account.html",
+                        window.location.href
+                    ).href
                 });
 
             if (error) throw error;
 
-            showMessage("Password recovery instructions have been sent if the account exists.");
+            showMessage(
+                "If the account exists, password recovery instructions have been sent."
+            );
 
         } catch (error) {
+
             showMessage(error.message, "error");
         }
     });
 
-// Logout
+/* =========================================
+   LOGOUT
+========================================= */
+
 document.getElementById("logoutBtn")
-    .addEventListener("click", async () => {
+    .addEventListener("click", async function() {
 
         const { error } = await supabaseClient.auth.signOut();
 
@@ -180,16 +231,27 @@ document.getElementById("logoutBtn")
         window.location.reload();
     });
 
-// Restore existing session
+/* =========================================
+   RESTORE ADMIN SESSION
+========================================= */
+
 (async function initializeAuth() {
-    const { data, error } = await supabaseClient.auth.getUser();
 
-    if (error) {
-        console.error("Authentication check:", error.message);
-        return;
-    }
+    try {
 
-    if (data.user) {
+        const { data, error } =
+            await supabaseClient.auth.getUser();
+
+        if (error || !data.user) return;
+
         await displayAccount(data.user);
+
+    } catch (error) {
+
+        console.error(
+            "Administrator authentication:",
+            error.message
+        );
     }
+
 })();
