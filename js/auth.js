@@ -154,7 +154,7 @@ document.getElementById("forgotPassword")
         try {
             const { error } = await supabaseClient.auth
                 .resetPasswordForEmail(email, {
-                    redirectTo: window.location.origin + "/account.html"
+                    redirectTo: new URL("account.html", window.location.href).href
                 });
 
             if (error) throw error;
