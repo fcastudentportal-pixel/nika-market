@@ -2,113 +2,200 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Dashboard | NIKA Market</title>
 
-    <title>Admin Dashboard | NIKA Market</title>
+<style>
+* {
+    box-sizing: border-box;
+}
 
-    <style>
-        * {
-            box-sizing: border-box;
-        }
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #f4f5ef;
+    color: #183b2b;
+}
 
-        body {
-            margin: 0;
-            font-family: Arial, sans-serif;
-            background: #f4f5ef;
-            color: #183b2b;
-        }
+.layout {
+    display: flex;
+    min-height: 100vh;
+}
 
-        .topbar {
-            background: #10291e;
-            color: white;
-            padding: 18px 22px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 15px;
-        }
+.sidebar {
+    width: 245px;
+    background: #10291e;
+    color: white;
+    padding: 25px 15px;
+    flex-shrink: 0;
+}
 
-        .topbar h2 {
-            margin: 0;
-            font-size: 19px;
-            letter-spacing: 1px;
-        }
+.brand {
+    font-size: 22px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    padding: 5px 10px 30px;
+}
 
-        .logout {
-            border: 0;
-            padding: 10px 16px;
-            border-radius: 7px;
-            background: #d8e8c9;
-            color: #183b2b;
-            font-weight: bold;
-            cursor: pointer;
-        }
+.sidebar a,
+.sidebar button {
+    display: block;
+    width: 100%;
+    padding: 14px;
+    margin-bottom: 7px;
+    border: 0;
+    border-radius: 8px;
+    text-align: left;
+    text-decoration: none;
+    color: #e5eddf;
+    background: transparent;
+    font-size: 14px;
+    cursor: pointer;
+}
 
-        .container {
-            max-width: 1100px;
-            margin: auto;
-            padding: 25px 18px;
-        }
+.sidebar a.active,
+.sidebar a:hover,
+.sidebar button:hover {
+    background: #294b37;
+}
 
-        .welcome {
-            margin-bottom: 25px;
-        }
+.main {
+    flex: 1;
+    min-width: 0;
+}
 
-        .welcome h1 {
-            margin-bottom: 8px;
-            font-size: 25px;
-        }
+.topbar {
+    background: white;
+    padding: 20px 25px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 2px 10px #00000008;
+}
 
-        .welcome p {
-            color: #718074;
-            font-size: 14px;
-        }
+.topbar h2 {
+    margin: 0;
+    font-size: 18px;
+}
 
-        .cards {
-            display: grid;
-            grid-template-columns: repeat(
-                auto-fit,
-                minmax(210px, 1fr)
-            );
-            gap: 17px;
-        }
+.logout {
+    border: 0;
+    background: #183b2b;
+    color: white;
+    padding: 10px 15px;
+    border-radius: 7px;
+    cursor: pointer;
+}
 
-        .card {
-            background: white;
-            padding: 22px;
-            border-radius: 12px;
-            box-shadow: 0 4px 15px #00000008;
-        }
+.content {
+    padding: 28px;
+    max-width: 1200px;
+    margin: auto;
+}
 
-        .card h3 {
-            margin: 0 0 12px;
-            font-size: 15px;
-        }
+.welcome {
+    margin-bottom: 25px;
+}
 
-        .card p {
-            margin: 0;
-            color: #718074;
-            font-size: 13px;
-        }
+.welcome h1 {
+    margin: 0 0 8px;
+    font-size: 26px;
+}
 
-        .status {
-            margin-top: 25px;
-            padding: 18px;
-            background: #e6eddf;
-            border-radius: 10px;
-            font-size: 13px;
-        }
+.welcome p {
+    color: #718074;
+    font-size: 14px;
+}
 
-        #loading {
-            text-align: center;
-            padding: 60px 15px;
-        }
+.cards {
+    display: grid;
+    grid-template-columns: repeat(
+        auto-fit,
+        minmax(190px, 1fr)
+    );
+    gap: 17px;
+}
 
-        #dashboard {
-            display: none;
-        }
-    </style>
+.card {
+    background: white;
+    padding: 23px;
+    border-radius: 12px;
+    box-shadow: 0 4px 15px #00000008;
+}
+
+.card h3 {
+    margin: 0;
+    font-size: 14px;
+    color: #718074;
+}
+
+.card strong {
+    display: block;
+    margin-top: 13px;
+    font-size: 30px;
+}
+
+.card a {
+    display: inline-block;
+    margin-top: 12px;
+    color: #426b50;
+    font-size: 13px;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+.status {
+    margin-top: 25px;
+    background: #e6eddf;
+    padding: 18px;
+    border-radius: 10px;
+    font-size: 13px;
+}
+
+#loading {
+    text-align: center;
+    padding: 70px 20px;
+}
+
+#dashboard {
+    display: none;
+}
+
+@media(max-width: 700px) {
+    .layout {
+        display: block;
+    }
+
+    .sidebar {
+        width: 100%;
+        padding: 12px;
+    }
+
+    .brand {
+        padding: 10px;
+    }
+
+    .sidebar nav {
+        display: flex;
+        overflow-x: auto;
+        gap: 5px;
+    }
+
+    .sidebar a,
+    .sidebar button {
+        width: auto;
+        white-space: nowrap;
+        margin: 0;
+        padding: 11px;
+    }
+
+    .content {
+        padding: 20px 15px;
+    }
+}
+</style>
 </head>
 
 <body>
@@ -119,51 +206,67 @@
 
 <div id="dashboard">
 
-    <header class="topbar">
-        <h2>NIKA MARKET</h2>
-        <button class="logout" id="logoutBtn">
-            Logout
-        </button>
-    </header>
+<div class="layout">
 
-    <main class="container">
+<aside class="sidebar">
 
-        <section class="welcome">
-            <h1>Administrator Dashboard</h1>
-            <p id="adminName">Welcome, Administrator.</p>
-        </section>
+    <div class="brand">NIKA MARKET</div>
 
-        <section class="cards">
+    <nav>
+        <a href="index.html" class="active">Dashboard</a>
+        <a href="products.html">Products</a>
+        <a href="categories.html">Categories</a>
+        <a href="orders.html">Orders</a>
+        <a href="inventory.html">Inventory</a>
+        <button id="sidebarLogout">Logout</button>
+    </nav>
 
-            <div class="card">
-                <h3>Products</h3>
-                <p>Manage your store products.</p>
-            </div>
+</aside>
 
-            <div class="card">
-                <h3>Categories</h3>
-                <p>Manage product categories.</p>
-            </div>
+<main class="main">
 
-            <div class="card">
-                <h3>Orders</h3>
-                <p>View and manage customer orders.</p>
-            </div>
+<header class="topbar">
+    <h2>Administration</h2>
+    <button class="logout" id="logoutBtn">Logout</button>
+</header>
 
-            <div class="card">
-                <h3>Inventory</h3>
-                <p>Monitor available stock.</p>
-            </div>
+<section class="content">
 
-        </section>
+    <div class="welcome">
+        <h1>Dashboard Overview</h1>
+        <p id="adminName">Welcome, Administrator.</p>
+    </div>
 
-        <div class="status">
-            <strong>Security status:</strong>
-            Administrator access verified.
+    <div class="cards">
+
+        <div class="card">
+            <h3>Total Products</h3>
+            <strong id="productCount">—</strong>
+            <a href="products.html">Manage products →</a>
         </div>
 
-    </main>
+        <div class="card">
+            <h3>Categories</h3>
+            <strong id="categoryCount">—</strong>
+            <a href="categories.html">Manage categories →</a>
+        </div>
 
+        <div class="card">
+            <h3>Total Orders</h3>
+            <strong id="orderCount">—</strong>
+            <a href="orders.html">View orders →</a>
+        </div>
+
+    </div>
+
+    <div class="status" id="systemStatus">
+        <strong>Security status:</strong>
+        Administrator access verified.
+    </div>
+
+</section>
+</main>
+</div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -174,12 +277,22 @@
 
 const ADMIN_EMAIL = "mejaalex33@gmail.com";
 
+async function logout() {
+    const { error } = await supabaseClient.auth.signOut();
+
+    if (error) {
+        alert("Logout failed. Please try again.");
+        return;
+    }
+
+    window.location.replace("../account.html");
+}
+
+document.getElementById("logoutBtn").addEventListener("click", logout);
+document.getElementById("sidebarLogout").addEventListener("click", logout);
+
 async function protectDashboard() {
-
-    const loading = document.getElementById("loading");
-
     try {
-
         const { data, error } =
             await supabaseClient.auth.getUser();
 
@@ -204,45 +317,63 @@ async function protectDashboard() {
                 .eq("id", data.user.id)
                 .single();
 
-        if (
-            profileError ||
-            !profile ||
-            profile.role !== "admin"
-        ) {
+        if (profileError || !profile || profile.role !== "admin") {
             await supabaseClient.auth.signOut();
             window.location.replace("../account.html");
             return;
         }
 
         document.getElementById("adminName").textContent =
-            "Welcome, " +
-            (profile.full_name || "Administrator") +
-            " (" + data.user.email + ")";
+            "Welcome, " + (profile.full_name || "Administrator");
 
-        loading.style.display = "none";
+        document.getElementById("loading").style.display = "none";
         document.getElementById("dashboard").style.display = "block";
 
+        loadStatistics();
+
     } catch (error) {
-
-        console.error("Dashboard security:", error);
-
-        loading.textContent =
-            "Unable to verify access. Please try again.";
+        console.error(error);
+        document.getElementById("loading").textContent =
+            "Unable to verify administrator access.";
     }
 }
 
-document.getElementById("logoutBtn")
-    .addEventListener("click", async function() {
+async function loadStatistics() {
 
-        const { error } = await supabaseClient.auth.signOut();
+    const status = document.getElementById("systemStatus");
 
-        if (error) {
-            alert("Logout failed. Please try again.");
-            return;
-        }
+    try {
+        const [products, categories, orders] = await Promise.all([
+            supabaseClient.from("products")
+                .select("*", { count: "exact", head: true }),
 
-        window.location.replace("../account.html");
-    });
+            supabaseClient.from("categories")
+                .select("*", { count: "exact", head: true }),
+
+            supabaseClient.from("orders")
+                .select("*", { count: "exact", head: true })
+        ]);
+
+        if (products.error) throw products.error;
+        if (categories.error) throw categories.error;
+        if (orders.error) throw orders.error;
+
+        document.getElementById("productCount").textContent =
+            products.count ?? 0;
+
+        document.getElementById("categoryCount").textContent =
+            categories.count ?? 0;
+
+        document.getElementById("orderCount").textContent =
+            orders.count ?? 0;
+
+    } catch (error) {
+        console.error("Statistics error:", error);
+
+        status.textContent =
+            "Administrator verified. Some statistics could not be loaded.";
+    }
+}
 
 protectDashboard();
 </script>
