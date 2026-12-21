@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#15251f">
+  <meta name="description" content="Discover everyday essentials at NIKA Market.">
+  <title>NIKA Market | Everything, in one place</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/app.js" defer></script>
+</head>
+<body>
+  <div class="announcement">WELCOME TO NIKA MARKET <span>—</span> YOUR EVERYDAY MARKETPLACE</div>
+
+  <header class="site-header">
+    <a class="brand" href="index.html" aria-label="NIKA Market home">
+      <span class="brand-mark">N</span>
+      <span>NIKA<span class="brand-light">MARKET</span></span>
+    </a>
+
+    <form class="search" id="searchForm" role="search">
+      <span aria-hidden="true">⌕</span>
+      <input id="searchInput" type="search" placeholder="Search products, brands and more..." aria-label="Search products">
+      <button type="submit">Search</button>
+    </form>
+
+    <div class="header-actions">
+      <label class="currency-wrap" for="currencySelect">
+        <span>Currency</span>
+        <select id="currencySelect" aria-label="Display currency">
+          <option value="MWK">MWK</option>
+          <option value="USD">USD</option>
+          <option value="ZAR">ZAR</option>
+          <option value="GBP">GBP</option>
+        </select>
+      </label>
+      <button class="cart-button" id="cartButton" type="button" aria-label="Shopping cart">
+        <span class="cart-icon">♧</span> Cart <b id="cartCount">0</b>
+      </button>
+    </div>
+  </header>
+
+  <nav class="main-nav" aria-label="Main navigation">
+    <a class="active" href="#home">Home</a>
+    <a href="#products">Shop all</a>
+    <a href="#categories">Categories</a>
+    <a href="#benefits">Why NIKA</a>
+    <a href="#footer">Contact</a>
+  </nav>
+
+  <main>
+    <section class="hero" id="home">
+      <div class="hero-copy">
+        <p class="eyebrow">ONE MARKET. MANY POSSIBILITIES.</p>
+        <h1>Find more of<br>what you <em>love.</em></h1>
+        <p class="hero-description">Explore useful finds, everyday essentials and fresh discoveries — all in one convenient place.</p>
+        <a class="primary-button" href="#products">Explore products <span>→</span></a>
+        <div class="hero-note"><span class="note-dot"></span> A simpler way to shop</div>
+      </div>
+      <div class="hero-art" aria-label="Shopping collection illustration">
+        <div class="art-orbit orbit-one"></div>
+        <div class="art-orbit orbit-two"></div>
+        <div class="art-card art-card-back"><span>DISCOVER</span><b>Something<br>new.</b></div>
+        <div class="art-card art-card-front"><span class="art-spark">✳</span><div class="art-bag">N</div><b>GOOD<br>FINDS.</b><small>MADE FOR EVERYDAY</small></div>
+        <span class="floating-tag tag-top">CURATED FOR YOU ✦</span>
+        <span class="floating-tag tag-bottom">SHOP YOUR WAY</span>
+      </div>
+    </section>
+
+    <section class="category-section section-pad" id="categories">
+      <div class="section-heading">
+        <div><p class="eyebrow">BROWSE YOUR WAY</p><h2>Explore categories</h2></div>
+        <p>Start with what you're looking for.</p>
+      </div>
+      <div class="category-grid" id="categoryGrid">
+        <button class="category-card selected" data-category="All" type="button"><span class="category-symbol">✦</span><b>All products</b><small>Explore everything</small></button>
+        <button class="category-card" data-category="Electronics" type="button"><span class="category-symbol">⌁</span><b>Electronics</b><small>Tech and gadgets</small></button>
+        <button class="category-card" data-category="Home" type="button"><span class="category-symbol">⌂</span><b>Home & living</b><small>Make it feel like home</small></button>
+        <button class="category-card" data-category="Fashion" type="button"><span class="category-symbol">◇</span><b>Fashion</b><small>Everyday style</small></button>
+        <button class="category-card" data-category="Beauty" type="button"><span class="category-symbol">✿</span><b>Beauty</b><small>Little daily essentials</small></button>
+      </div>
+    </section>
+
+    <section class="products-section section-pad" id="products">
+      <div class="section-heading product-heading">
+        <div><p class="eyebrow">THE NIKA EDIT</p><h2>Popular right now</h2></div>
+        <span class="result-count" id="resultCount">Showing all products</span>
+      </div>
+      <div class="product-grid" id="productGrid"></div>
+      <p class="empty-state" id="emptyState" hidden>No products match your search. Try another word or category.</p>
+      <p class="demo-notice">Preview catalogue: these are sample products. Add your real products from the admin dashboard when we build it.</p>
+    </section>
+
+    <section class="benefits section-pad" id="benefits">
+      <div><span>01</span><b>Easy discovery</b><p>Find products across different categories in one place.</p></div>
+      <div><span>02</span><b>Convenient shopping</b><p>Build your cart and review your selections with ease.</p></div>
+      <div><span>03</span><b>More choice</b><p>A growing marketplace designed around everyday needs.</p></div>
+    </section>
+  </main>
+
+  <footer id="footer">
+    <a class="brand footer-brand" href="#home"><span class="brand-mark">N</span><span>NIKA<span class="brand-light">MARKET</span></span></a>
+    <p>Everything, in one place.</p>
+    <small>© <span id="year"></span> NIKA Market. All rights reserved.</small>
+  </footer>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="cart-panel" id="cartPanel" aria-label="Shopping cart" aria-hidden="true">
+    <div class="cart-panel-head"><div><p class="eyebrow">YOUR SELECTION</p><h2>Your cart</h2></div><button id="closeCart" class="close-button" type="button" aria-label="Close cart">×</button></div>
+    <div id="cartItems" class="cart-items"><p class="cart-empty">Your cart is empty.</p></div>
+    <div class="cart-total"><span>Subtotal</span><strong id="cartTotal">MWK 0</strong></div>
+    <p class="cart-hint">Checkout and payment options will be added in the next development stage.</p>
+  </div>
+  <div class="scrim" id="scrim"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+</body>
+</html>
