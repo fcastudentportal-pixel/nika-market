@@ -1,0 +1,514 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Categories | NIKA Market</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="../js/supabase.js"></script>
+
+<style>
+:root {
+  --green:#123d2b;
+  --dark:#092719;
+  --cream:#f7f5ed;
+  --lime:#c7e66b;
+  --white:#fff;
+  --muted:#777;
+  --border:#e5e5dc;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family:Arial,sans-serif;
+  background:var(--cream);
+  color:#202820;
+}
+header{
+  background:var(--green);
+  color:white;
+  padding:18px 22px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+}
+header strong{font-size:20px;letter-spacing:1px}
+header a{color:white;text-decoration:none}
+main{max-width:1100px;margin:30px auto;padding:0 18px}
+.back{
+  color:var(--green);
+  text-decoration:none;
+  font-weight:bold;
+}
+h1{margin-bottom:5px;color:var(--green)}
+.subtitle{color:var(--muted);margin-top:0}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin:22px 0}
+button{
+  border:0;
+  padding:11px 16px;
+  border-radius:7px;
+  cursor:pointer;
+  font-weight:bold;
+}
+.primary{background:var(--green);color:white}
+.secondary{background:#e5e8dd;color:var(--green)}
+.danger{background:#f8e3e3;color:#9b2020}
+.card{
+  background:white;
+  padding:22px;
+  border-radius:12px;
+  margin-bottom:22px;
+  box-shadow:0 2px 12px #00000008;
+}
+.card h2{margin-top:0;color:var(--green)}
+label{display:block;font-weight:bold;margin:13px 0 6px}
+input,textarea{
+  width:100%;
+  padding:12px;
+  border:1px solid var(--border);
+  border-radius:7px;
+  font:inherit;
+}
+textarea{min-height:85px;resize:vertical}
+input[type="checkbox"]{width:auto}
+.form-actions{display:flex;gap:10px;margin-top:18px}
+.message{margin:12px 0;font-size:14px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:650px}
+th,td{
+  text-align:left;
+  padding:13px 10px;
+  border-bottom:1px solid var(--border);
+  font-size:14px;
+}
+th{background:#f5f6ef;color:var(--green)}
+.category-image{
+  width:55px;height:45px;object-fit:cover;border-radius:6px;
+}
+.status{
+  padding:5px 9px;
+  border-radius:20px;
+  background:#e7f4df;
+  color:#28652c;
+  font-size:12px;
+}
+.inactive{background:#eee;color:#666}
+.row-actions{display:flex;gap:6px;flex-wrap:wrap}
+.small{padding:7px 10px;font-size:12px}
+.hidden{display:none!important}
+.empty{text-align:center;padding:30px;color:var(--muted)}
+@media(max-width:600px){
+  main{margin:20px auto}
+  .card{padding:15px}
+  header{padding:16px}
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <strong>NIKA MARKET</strong>
+  <a href="index.html">Dashboard</a>
+</header>
+
+<main>
+
+<a class="back" href="index.html">← Back to Dashboard</a>
+
+<h1>Category Management</h1>
+<p class="subtitle">Organise the categories displayed in your store.</p>
+
+<div class="actions">
+  <button class="primary" id="addBtn">+ Add Category</button>
+  <button class="secondary" id="refreshBtn">Refresh Categories</button>
+</div>
+
+<div class="card hidden" id="formCard">
+  <h2 id="formTitle">Add Category</h2>
+
+  <form id="categoryForm">
+    <label for="categoryName">Category Name *</label>
+    <input id="categoryName" maxlength="80" required
+      placeholder="e.g. Electronics">
+
+    <label for="categoryDescription">Description</label>
+    <textarea id="categoryDescription"
+      placeholder="Describe this category..."></textarea>
+
+    <label for="categoryImage">Category Image</label>
+    <input id="categoryImage" type="file"
+      accept="image/jpeg,image/png,image/webp">
+
+    <label>
+      <input type="checkbox" id="categoryActive" checked>
+      Category is active
+    </label>
+
+    <div class="form-actions">
+      <button class="primary" type="submit" id="saveBtn">
+        Save Category
+      </button>
+      <button class="secondary" type="button" id="cancelBtn">
+        Cancel
+      </button>
+    </div>
+
+    <p class="message" id="formMessage"></p>
+  </form>
+</div>
+
+<div class="card">
+  <h2>All Categories</h2>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Image</th>
+          <th>Category</th>
+          <th>Description</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="categoryList">
+        <tr><td colspan="5" class="empty">Loading categories...</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p class="message" id="pageMessage"></p>
+</div>
+
+</main>
+
+<script>
+"use strict";
+
+const ADMIN_EMAIL = "mejaalex33@gmail.com";
+
+const client = window.fcaSupabase || window.supabaseClient;
+
+let currentUser = null;
+let editingId = null;
+let categories = [];
+
+const $ = id => document.getElementById(id);
+
+function escapeHTML(value) {
+  return String(value ?? "").replace(/[&<>"']/g, char => ({
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#039;"
+  })[char]);
+}
+
+function showMessage(id, message, isError = false) {
+  const element = $(id);
+  element.textContent = message;
+  element.style.color = isError ? "#b42318" : "#28652c";
+}
+
+async function verifyAdmin() {
+  if (!client) {
+    throw new Error("Supabase connection not found. Check js/supabase.js.");
+  }
+
+  const { data, error } = await client.auth.getSession();
+
+  if (error) throw error;
+
+  const user = data.session?.user;
+
+  if (!user || user.email?.toLowerCase() !== ADMIN_EMAIL) {
+    window.location.replace("../account.html");
+    return false;
+  }
+
+  const { data: profile, error: profileError } = await client
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (profileError) throw profileError;
+
+  if (profile?.role !== "admin") {
+    await client.auth.signOut();
+    window.location.replace("../account.html");
+    return false;
+  }
+
+  currentUser = user;
+  return true;
+}
+
+async function loadCategories() {
+  $("categoryList").innerHTML =
+    '<tr><td colspan="5" class="empty">Loading categories...</td></tr>';
+
+  const { data, error } = await client
+    .from("categories")
+    .select("*")
+    .order("name", { ascending: true });
+
+  if (error) {
+    showMessage("pageMessage", error.message, true);
+    $("categoryList").innerHTML =
+      '<tr><td colspan="5" class="empty">Could not load categories.</td></tr>';
+    return;
+  }
+
+  categories = data || [];
+  renderCategories();
+}
+
+function renderCategories() {
+  if (!categories.length) {
+    $("categoryList").innerHTML =
+      '<tr><td colspan="5" class="empty">No categories found.</td></tr>';
+    return;
+  }
+
+  $("categoryList").innerHTML = categories.map(category => {
+    const image = category.image_url
+      ? `<img class="category-image" src="${escapeHTML(category.image_url)}" alt="">`
+      : "—";
+
+    const status = category.is_active
+      ? '<span class="status">Active</span>'
+      : '<span class="status inactive">Inactive</span>';
+
+    return `
+      <tr>
+        <td>${image}</td>
+        <td><strong>${escapeHTML(category.name)}</strong></td>
+        <td>${escapeHTML(category.description || "—")}</td>
+        <td>${status}</td>
+        <td>
+          <div class="row-actions">
+            <button class="secondary small"
+              data-action="edit" data-id="${escapeHTML(category.id)}">
+              Edit
+            </button>
+            <button class="secondary small"
+              data-action="toggle" data-id="${escapeHTML(category.id)}">
+              ${category.is_active ? "Deactivate" : "Activate"}
+            </button>
+            <button class="danger small"
+              data-action="delete" data-id="${escapeHTML(category.id)}">
+              Delete
+            </button>
+          </div>
+        </td>
+      </tr>`;
+  }).join("");
+}
+
+function openForm(category = null) {
+  editingId = category?.id || null;
+
+  $("categoryForm").reset();
+  $("categoryActive").checked = category
+    ? category.is_active
+    : true;
+
+  $("categoryName").value = category?.name || "";
+  $("categoryDescription").value = category?.description || "";
+
+  $("formTitle").textContent = category
+    ? "Edit Category"
+    : "Add Category";
+
+  $("saveBtn").textContent = category
+    ? "Update Category"
+    : "Save Category";
+
+  showMessage("formMessage", "");
+  $("formCard").classList.remove("hidden");
+  $("categoryName").focus();
+}
+
+function closeForm() {
+  $("formCard").classList.add("hidden");
+  $("categoryForm").reset();
+  editingId = null;
+}
+
+async function uploadCategoryImage(file) {
+  if (!file) return null;
+
+  const allowed = ["image/jpeg", "image/png", "image/webp"];
+
+  if (!allowed.includes(file.type)) {
+    throw new Error("Please select a JPG, PNG or WEBP image.");
+  }
+
+  if (file.size > 5 * 1024 * 1024) {
+    throw new Error("Image must not exceed 5 MB.");
+  }
+
+  const extension = file.name.split(".").pop().toLowerCase();
+  const path = `categories/${crypto.randomUUID()}.${extension}`;
+
+  const { error } = await client.storage
+    .from("product-images")
+    .upload(path, file, {
+      cacheControl: "3600",
+      upsert: false
+    });
+
+  if (error) throw error;
+
+  const { data } = client.storage
+    .from("product-images")
+    .getPublicUrl(path);
+
+  return data.publicUrl;
+}
+
+async function saveCategory(event) {
+  event.preventDefault();
+
+  const name = $("categoryName").value.trim();
+  const description = $("categoryDescription").value.trim();
+  const is_active = $("categoryActive").checked;
+  const file = $("categoryImage").files[0];
+
+  if (!name) {
+    showMessage("formMessage", "Category name is required.", true);
+    return;
+  }
+
+  $("saveBtn").disabled = true;
+  $("saveBtn").textContent = "Saving...";
+
+  try {
+    const duplicate = categories.some(category =>
+      category.name.toLowerCase() === name.toLowerCase() &&
+      category.id !== editingId
+    );
+
+    if (duplicate) {
+      throw new Error("This category already exists.");
+    }
+
+    const categoryData = { name, description, is_active };
+
+    if (file) {
+      categoryData.image_url = await uploadCategoryImage(file);
+    }
+
+    let result;
+
+    if (editingId) {
+      result = await client
+        .from("categories")
+        .update(categoryData)
+        .eq("id", editingId);
+    } else {
+      result = await client
+        .from("categories")
+        .insert(categoryData);
+    }
+
+    if (result.error) throw result.error;
+
+    showMessage("formMessage", "Category saved successfully!");
+    closeForm();
+    await loadCategories();
+
+  } catch (error) {
+    showMessage("formMessage", error.message || "Could not save category.", true);
+  } finally {
+    $("saveBtn").disabled = false;
+    $("saveBtn").textContent = editingId
+      ? "Update Category"
+      : "Save Category";
+  }
+}
+
+async function toggleCategory(id) {
+  const category = categories.find(item => String(item.id) === String(id));
+  if (!category) return;
+
+  const newStatus = !category.is_active;
+
+  const { error } = await client
+    .from("categories")
+    .update({ is_active: newStatus })
+    .eq("id", id);
+
+  if (error) {
+    showMessage("pageMessage", error.message, true);
+    return;
+  }
+
+  showMessage("pageMessage",
+    `Category ${newStatus ? "activated" : "deactivated"} successfully.`);
+  await loadCategories();
+}
+
+async function deleteCategory(id) {
+  const category = categories.find(item => String(item.id) === String(id));
+  if (!category) return;
+
+  if (!confirm(`Delete "${category.name}"? This cannot easily be undone.`)) {
+    return;
+  }
+
+  const { error } = await client
+    .from("categories")
+    .delete()
+    .eq("id", id);
+
+  if (error) {
+    showMessage(
+      "pageMessage",
+      "Could not delete this category. It may have products linked to it. Deactivate it instead. Details: " + error.message,
+      true
+    );
+    return;
+  }
+
+  showMessage("pageMessage", "Category deleted successfully.");
+  await loadCategories();
+}
+
+$("addBtn").addEventListener("click", () => openForm());
+$("cancelBtn").addEventListener("click", closeForm);
+$("refreshBtn").addEventListener("click", loadCategories);
+$("categoryForm").addEventListener("submit", saveCategory);
+
+$("categoryList").addEventListener("click", event => {
+  const button = event.target.closest("button[data-action]");
+  if (!button) return;
+
+  const { action, id } = button.dataset;
+  const category = categories.find(item => String(item.id) === String(id));
+
+  if (action === "edit" && category) openForm(category);
+  if (action === "toggle") toggleCategory(id);
+  if (action === "delete") deleteCategory(id);
+});
+
+async function initialize() {
+  try {
+    const authorized = await verifyAdmin();
+    if (!authorized) return;
+    await loadCategories();
+  } catch (error) {
+    showMessage("pageMessage", error.message, true);
+  }
+}
+
+initialize();
+</script>
+
+</body>
+</html>
