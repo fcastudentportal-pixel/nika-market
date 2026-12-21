@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#15251f">
+  <title>Product details | NIKA Market</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+  <script src="js/product-details.js" defer></script>
+</head>
+<body>
+  <div class="announcement">WELCOME TO NIKA MARKET <span>—</span> YOUR EVERYDAY MARKETPLACE</div>
+  <header class="site-header">
+    <a class="brand" href="index.html"><span class="brand-mark">N</span><span>NIKA<span class="brand-light">MARKET</span></span></a>
+    <a class="primary-button" href="index.html#products">Continue shopping <span>→</span></a>
+  </header>
+  <nav class="main-nav"><a href="index.html">Home</a><a class="active" href="index.html#products">Shop all</a></nav>
+  <main class="section-pad">
+    <p class="eyebrow">NIKA MARKET / PRODUCT</p>
+    <div id="productDetail" class="detail-layout">
+      <p>Loading product...</p>
+    </div>
+  </main>
+  <footer><a class="brand footer-brand" href="index.html"><span class="brand-mark">N</span><span>NIKA<span class="brand-light">MARKET</span></span></a><p>Everything, in one place.</p><small>© <span id="year"></span> NIKA Market.</small></footer>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="js/supabase.js"></script>
+</body>
+</html>
